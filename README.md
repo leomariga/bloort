@@ -17,31 +17,9 @@
   <img src="assets/demo.gif" alt="A vampire picking a drink with the arrow keys, then answering a yes/no question" width="560">
 </p>
 
-`bloort` asks your user a question in the terminal and gives you the answer.
-If you know [dialoguer](https://github.com/console-rs/dialoguer) or
-[inquire](https://github.com/mikaelmello/inquire) from Rust, or
-[Inquirer](https://github.com/SBoudrias/Inquirer.js) from JavaScript, it is that
-idea for Blood, in a much smaller form: today it does two things, yes/no and
-pick-one-from-a-list.
-
-```blood
-let chosen = bloort.select("Tonight's drink, Count?", ["O negative", "A positive"])?
-let warm = bloort.confirm("Warm it up?", false)?
-```
-
-## Why bloort
-
-Blood's standard library already parses command-line arguments (`std.cli`) and
-reads passwords (`std.sys.Tty.prompt_no_echo`). For full-screen applications
-there is the official `tui` package. `bloort` covers the small step in between:
-asking a question in the middle of an ordinary command, without building an
-application around it.
-
-- **Simple.** One function call per question. No setup, no event loop.
-- **Small.** Pure Blood, no FFI, no `unsafe`, no dependencies.
-- **Restricted.** It only asks for the `.Stdio` and `.Tty` capabilities, so it
-  gets no access to files or the network.
-- **Pipe friendly.** Prompts go to standard error; standard output stays clean.
+Simple prompts in the spirit of Rust's
+[inquire](https://github.com/mikaelmello/inquire) and JavaScript's
+[Inquirer](https://github.com/SBoudrias/Inquirer.js).
 
 ## Install
 
@@ -49,9 +27,19 @@ application around it.
 blood pkg add github:leomariga/bloort@v0.1.0 --caps Stdio,Tty
 ```
 
-## Example
+## Usage
 
-```blood
+```rust
+let drinks: [str; 3] = ["O negative", "A positive", "Tomato juice"]
+
+let chosen: u64 = bloort.select("Tonight's drink, Count?", drinks)?  // index of the drink
+let warm: bool = bloort.confirm("Warm it up?", false)?               // yes or no
+```
+
+<details>
+<summary>Full program, with error handling</summary>
+
+```rust
 namespace demo
 
 fn ask() needs { std.sys.Stdio, std.sys.Tty } fails { std.sys.IoError, bloort.Cancelled, bloort.NoOptions } {
@@ -78,6 +66,14 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Tty } {
 }
 ```
 
+</details>
+
+## Why bloort
+
+- **Simple.** Two functions. No setup, no builders, no event loop.
+- **Light.** Under 200 lines of pure Blood, with zero dependencies.
+- **Contained.** It asks only for terminal access: no files, no network.
+
 ## API
 
 | Function | Returns | Keys |
@@ -91,6 +87,9 @@ functions fail with `std.sys.IoError`.
 
 Long lists scroll, and long labels are cut to the terminal width (counted in
 characters, so wide characters such as CJK or emoji may still wrap).
+
+Prompts are written to standard error, so your program's standard output stays
+clean for pipes.
 
 ## Status
 

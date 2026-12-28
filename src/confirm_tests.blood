@@ -1,0 +1,47 @@
+namespace bloort
+
+fn answer(input: str, default: bool) -> bool fails { std.sys.IoError, Cancelled } {
+    provide { std.sys.Stdio.Capture, FakeTty(24u16, 80u16) } {
+        std.sys.Stdio.Capture.feed_text(input)
+        confirm("Continue?", default)?
+    }
+}
+
+test "y and n answer at once" {
+    assert answer("y", false)?
+    assert !answer("N", true)?
+}
+
+test "Enter takes the default" {
+    assert answer("\r", true)?
+    assert !answer("\r", false)?
+}
+
+/// Which failure a run of `confirm` ends with, or "none".
+fn failure(input: str) -> str {
+    try {
+        let _ = answer(input, true)?
+        "none"
+    } catch {
+        Cancelled { .. } => "cancelled",
+        std.sys.IoError { .. } => "io",
+    }
+}
+
+test "Ctrl-C and end of input cancel" {
+    assert failure("\x03") == "cancelled"
+    assert failure("") == "cancelled"
+}
+
+test "fails when standard input is not a terminal" {
+    provide { std.sys.Stdio.Capture, NoTty } {
+        let refused = try {
+            let _ = confirm("Continue?", true)?
+            false
+        } catch {
+            std.sys.IoError { .. } => true,
+            Cancelled { .. } => false,
+        }
+        assert refused
+    }
+}

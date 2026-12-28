@@ -1,0 +1,85 @@
+namespace bloort
+
+/// `select` was given an empty list.
+@derive(Copy)
+pub struct NoOptions {}
+
+/// The first option to show so that `cursor` stays visible, given the previous
+/// first option and the number of visible lines.
+priv fn scroll_top(top: u64, cursor: u64, visible: u64) -> u64 {
+    if cursor < top {
+        cursor
+    } else if cursor >= top + visible {
+        cursor + 1 - visible
+    } else {
+        top
+    }
+}
+
+/// The lines of the list, each ending in `\r\n`.
+priv fn list_frame(options: [str], cursor: u64, top: u64, visible: u64, width: u64) -> str {
+    let frame = ""
+    for i in top..top + visible {
+        let mark = if i == cursor { ">" } else { " " }
+        let label = term_fit(options[i], width)
+        frame.push("$mark $label\r\n")
+    }
+    frame
+}
+
+/// Asks the user to pick one of `options` with the arrow keys (or `j` and `k`)
+/// and Enter. Returns the index of the chosen option. Long lists scroll.
+///
+/// Standard input must be a terminal, or this fails with `std.sys.IoError`.
+pub fn select(question: str, options: [str]) -> u64
+    needs { std.sys.Stdio, std.sys.Tty }
+    fails { std.sys.IoError, Cancelled, NoOptions } {
+    let count = options.len()
+    if count == 0 { fail NoOptions {} }
+
+    let stdin = std.os.from_raw(0)
+    defer { let _ = std.os.into_raw(move stdin) }
+    let saved = std.sys.Tty.raw_mode(stdin)?
+    defer { let _ = try std.sys.Tty.restore(stdin, saved) }
+
+    let (rows, cols) = term_size()
+    // One row for the question and one for the cursor below the list.
+    let room = if rows > 3 { rows - 2 } else { 1 }
+    let visible = if count < room { count } else { room }
+    // Leave space for the mark and keep the last column free.
+    let width = if cols > 4 { cols - 3 } else { 1 }
+
+    // Hide the cursor, and show it again however this function ends.
+    term_write("\x1b[?25l")?
+    defer { let _ = try term_write("\x1b[?25h") }
+    term_write("? $question\r\n")?
+
+    let cursor: u64 = 0
+    let top: u64 = 0
+    term_write(list_frame(options, cursor, top, visible, width))?
+    let done = false
+    while !done {
+        for key in term_read_keys()? {
+            if key == .Up {
+                cursor = if cursor == 0 { count - 1 } else { cursor - 1 }
+            } else if key == .Down {
+                cursor = if cursor + 1 == count { 0 } else { cursor + 1 }
+            } else if key == .Enter {
+                done = true
+                break
+            } else if key == .Cancel {
+                fail Cancelled {}
+            }
+        }
+        top = scroll_top(top, cursor, visible)
+        // Back to the first line of the list, then clear down and draw again.
+        let frame = list_frame(options, cursor, top, visible, width)
+        term_write("\x1b[${visible}A\x1b[J$frame")?
+    }
+
+    // Replace the question and the list with the answer.
+    let lines = visible + 1
+    let chosen = term_fit(options[cursor], width)
+    term_write("\x1b[${lines}A\x1b[J? $question $chosen\r\n")?
+    cursor
+}

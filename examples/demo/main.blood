@@ -1,0 +1,24 @@
+namespace demo
+
+fn ask() needs { std.sys.Stdio, std.sys.Tty } fails { std.sys.IoError, bloort.Cancelled, bloort.NoOptions } {
+    let drinks = ["O negative", "A positive", "B positive", "Tomato juice"]
+    let chosen = bloort.select("Tonight's drink, Count?", drinks)?
+    let warm = bloort.confirm("Warm it up?", false)?
+    let drink = drinks[chosen]
+    let style = if warm { "warm" } else { "chilled" }
+    std.sys.Stdio.write_out(std.bytes.of_str("One $style $drink, coming up.\n"))?
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Tty } {
+    try {
+        ask()?
+        0
+    } catch {
+        bloort.Cancelled { .. } => 130,
+        bloort.NoOptions { .. } => 1,
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("demo needs a terminal")
+            1
+        },
+    }
+}

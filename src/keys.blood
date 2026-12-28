@@ -1,0 +1,60 @@
+namespace bloort
+
+/// A key press that a prompt reacts to.
+@derive(Copy, Eq, Show)
+priv enum Key {
+    Up
+    Down
+    Enter
+    Cancel
+    Yes
+    No
+    Other
+}
+
+/// Turns the bytes of one terminal read into key presses. A read holds several
+/// keys when the user types fast or pastes.
+priv fn keys_decode(bytes: [u8]) -> Vec<Key> {
+    let keys: Vec<Key> = []
+    let i: u64 = 0
+    while i < bytes.len() {
+        let b = bytes[i]
+        i += 1
+        if b == 27u8 {
+            // Escape alone cancels. `ESC [ x` and `ESC O x` are special keys.
+            if i >= bytes.len() || (bytes[i] != '[' && bytes[i] != 'O') {
+                keys.push(.Cancel)
+                continue
+            }
+            i += 1
+            // Skip parameters, such as the `1;5` of Ctrl+Up.
+            while i < bytes.len() && (bytes[i] < 0x40u8 || bytes[i] > 0x7eu8) { i += 1 }
+            if i < bytes.len() {
+                let last = bytes[i]
+                i += 1
+                if last == 'A' {
+                    keys.push(.Up)
+                } else if last == 'B' {
+                    keys.push(.Down)
+                } else {
+                    keys.push(.Other)
+                }
+            }
+        } else if b == 13u8 || b == 10u8 {
+            keys.push(.Enter)
+        } else if b == 3u8 || b == 4u8 {
+            keys.push(.Cancel)
+        } else if b == 'k' {
+            keys.push(.Up)
+        } else if b == 'j' {
+            keys.push(.Down)
+        } else if b == 'y' || b == 'Y' {
+            keys.push(.Yes)
+        } else if b == 'n' || b == 'N' {
+            keys.push(.No)
+        } else {
+            keys.push(.Other)
+        }
+    }
+    keys
+}

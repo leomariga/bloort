@@ -1,0 +1,49 @@
+namespace bloort
+
+/// The user left the prompt with Ctrl-C, Ctrl-D, Escape or end of input.
+@derive(Copy)
+pub struct Cancelled {}
+
+/// Writes to standard error, so that standard output stays clean for pipes.
+/// Raw mode does not translate newlines: always write `\r\n`.
+priv fn term_write(text: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_err_bytes_no_sigpipe(std.bytes.of_str(text))?
+}
+
+/// The keys of the next read from standard input.
+priv fn term_read_keys() -> Vec<Key> needs { std.sys.Stdio } fails { std.sys.IoError, Cancelled } {
+    let chunk = std.bytes.Bytes.new()
+    if std.sys.Stdio.read_in(mut chunk)? == 0 { fail Cancelled {} }
+    keys_decode(chunk.view_of())
+}
+
+/// Text that stays on one line: control characters become spaces and anything
+/// past `width` characters is cut. A wrapped line would break the redraw.
+priv fn term_fit(text: str, width: u64) -> str {
+    let out = ""
+    let used: u64 = 0
+    for c in text.chars() {
+        if used == width { break }
+        if c < 32u32 || c == 127u32 {
+            out.push(" ")
+        } else {
+            out.push_char(c)
+        }
+        used += 1
+    }
+    out
+}
+
+/// The visible rows and columns of standard error, or 24 by 80 when unknown.
+priv fn term_size() -> (u64, u64) needs { std.sys.Tty } {
+    let stderr = std.os.from_raw(2)
+    let size = try std.sys.Tty.winsize(stderr)
+    let _ = std.os.into_raw(move stderr)
+    let rows: u64 = 24
+    let cols: u64 = 80
+    if size is .Ok(w) {
+        if w.rows > 0 { rows = w.rows.to_u64() }
+        if w.cols > 0 { cols = w.cols.to_u64() }
+    }
+    (rows, cols)
+}

@@ -1,0 +1,54 @@
+namespace bloort
+
+fn pick(input: str) -> u64 fails { std.sys.IoError, Cancelled, NoOptions } {
+    provide { std.sys.Stdio.Capture, FakeTty(24u16, 80u16) } {
+        std.sys.Stdio.Capture.feed_text(input)
+        select("Fruit?", ["apple", "banana", "cherry"])?
+    }
+}
+
+test "Enter picks the highlighted option" {
+    assert pick("\r")? == 0
+    assert pick("\x1b[B\x1b[B\r")? == 2
+}
+
+test "the cursor wraps around" {
+    assert pick("\x1b[A\r")? == 2
+    assert pick("jjj\r")? == 0
+}
+
+test "Escape cancels" {
+    let cancelled = try {
+        let _ = pick("\x1b")?
+        false
+    } catch {
+        Cancelled { .. } => true,
+        std.sys.IoError { .. } | NoOptions { .. } => false,
+    }
+    assert cancelled
+}
+
+test "an empty list is refused" {
+    provide { std.sys.Stdio.Capture, FakeTty(24u16, 80u16) } {
+        let none: Vec<str> = []
+        let refused = try {
+            let _ = select("Fruit?", none)?
+            false
+        } catch {
+            NoOptions { .. } => true,
+            std.sys.IoError { .. } | Cancelled { .. } => false,
+        }
+        assert refused
+    }
+}
+
+test "a long list scrolls to keep the cursor visible" {
+    assert scroll_top(0, 2, 3) == 0
+    assert scroll_top(0, 3, 3) == 1
+    assert scroll_top(4, 1, 3) == 1
+}
+
+test "labels stay on one line" {
+    assert term_fit("a\nb\x1bc", 10) == "a b c"
+    assert term_fit("abcdef", 3) == "abc"
+}

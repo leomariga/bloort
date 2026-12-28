@@ -1,0 +1,10 @@
+/// Demo of both prompts: `make demo`.
+Package {
+    name: "demo"
+    version: "0.1.0"
+    entry: "demo.main"
+    caps: [.Stdio, .Tty]
+    deps: [
+        Dep { name: "bloort", source: .Path { path: "../.." }, caps: [.Stdio, .Tty] }
+    ]
+}

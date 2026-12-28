@@ -1,0 +1,36 @@
+namespace bloort
+
+/// Asks a yes/no question. `y` and `n` answer at once; Enter takes `default`.
+///
+/// Standard input must be a terminal, or this fails with `std.sys.IoError`.
+pub fn confirm(question: str, default: bool) -> bool
+    needs { std.sys.Stdio, std.sys.Tty }
+    fails { std.sys.IoError, Cancelled } {
+    let stdin = std.os.from_raw(0)
+    defer { let _ = std.os.into_raw(move stdin) }
+    let saved = std.sys.Tty.raw_mode(stdin)?
+    defer { let _ = try std.sys.Tty.restore(stdin, saved) }
+
+    let hint = if default { "(Y/n)" } else { "(y/N)" }
+    term_write("? $question $hint ")?
+    let answer: Option<bool> = .None
+    while answer is .None {
+        for key in term_read_keys()? {
+            if key == .Yes {
+                answer = .Some(true)
+            } else if key == .No {
+                answer = .Some(false)
+            } else if key == .Enter {
+                answer = .Some(default)
+            } else if key == .Cancel {
+                term_write("\r\n")?
+                fail Cancelled {}
+            }
+            if answer is .Some(_) { break }
+        }
+    }
+    let yes = answer ?? default
+    let word = if yes { "yes" } else { "no" }
+    term_write("$word\r\n")?
+    yes
+}

@@ -1,0 +1,17 @@
+namespace bloort
+
+fn decode(text: str) -> Vec<Key> { keys_decode(std.bytes.of_str(text)) }
+
+test "arrows and vim keys move" {
+    assert decode("\x1b[A\x1b[Bkj") == [.Up, .Down, .Up, .Down]
+    assert decode("\x1bOA\x1b[1;5B") == [.Up, .Down]
+}
+
+test "escape, Ctrl-C and Ctrl-D cancel" {
+    assert decode("\x1b") == [.Cancel]
+    assert decode("\x03\x04") == [.Cancel, .Cancel]
+}
+
+test "other special keys are ignored as one key" {
+    assert decode("\x1b[C\x1b[3~x") == [.Other, .Other, .Other]
+}

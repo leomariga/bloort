@@ -1,3 +1,5 @@
+[![BloodPkg](https://bloodpkg.org/badge/leomariga/bloort.svg)](https://bloodpkg.org/pkg/leomariga/bloort/)
+
 <p align="center">
   <img src="assets/logo.svg" alt="bloort" width="560">
 </p>
